@@ -12,12 +12,12 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Setup Node
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v7
               with:
-                  node-version: 20
+                  node-version: 26
                   cache: npm
 
             - name: Install dependencies
@@ -26,26 +26,8 @@ jobs:
             - name: Build assets
               run: npm run build
 
-            - name: Setup WordPress test environment
-              run: |
-                  docker run -d --name wordpress \
-                    -p 8888:80 \
-                    -e WORDPRESS_DB_HOST=mysql \
-                    -e WORDPRESS_DB_USER=wordpress \
-                    -e WORDPRESS_DB_PASSWORD=wordpress \
-                    -e WORDPRESS_DB_NAME=wordpress \
-                    wordpress:latest
-
-                  docker run -d --name mysql \
-                    -e MYSQL_ROOT_PASSWORD=rootpass \
-                    -e MYSQL_DATABASE=wordpress \
-                    -e MYSQL_USER=wordpress \
-                    -e MYSQL_PASSWORD=wordpress \
-                    mysql:8.0
-
-            - name: Wait for WordPress
-              run: |
-                  timeout 60 bash -c 'until curl -f http://localhost:8888; do sleep 2; done'
+            - name: Start WordPress environment
+              run: npm run env:start
 
             - name: Run Lighthouse CI
               run: npx @lhci/cli@0.13.x autorun
@@ -53,7 +35,7 @@ jobs:
                   LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
 
             - name: Upload Lighthouse reports
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7
               if: always()
               with:
                   name: lighthouse-reports
@@ -65,12 +47,12 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Setup Node
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v7
               with:
-                  node-version: 20
+                  node-version: 26
                   cache: npm
 
             - name: Install dependencies
@@ -87,7 +69,7 @@ jobs:
               continue-on-error: true
 
             - name: Upload bundle analysis
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7
               if: always()
               with:
                   name: webpack-bundle-report
@@ -99,12 +81,12 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Setup Node
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v7
               with:
-                  node-version: 20
+                  node-version: 26
                   cache: npm
 
             - name: Install dependencies

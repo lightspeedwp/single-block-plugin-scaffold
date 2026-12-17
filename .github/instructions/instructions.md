@@ -39,7 +39,7 @@ This document provides comprehensive instructions for AI agents (like GitHub Cop
 
 - **WordPress 6.0+** - Block Editor (Gutenberg)
 - **React 18+** - Frontend framework for block components
-- **PHP 8.0+** - Server-side functionality
+- **PHP 8.1+** - Server-side functionality
 - **SCSS** - Styling with WordPress design system
 - **Jest** - JavaScript unit testing
 - **PHPUnit** - PHP unit testing

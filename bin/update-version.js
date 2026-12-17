@@ -74,32 +74,32 @@ const filesToUpdate = [
     {
         path: 'package.json',
         pattern: /"version":\s*"[^"]+"/,
-        replacement: `"version": "${newVersion}"`
+        replacement: `"version": "${validVersion}"`
     },
     {
         path: 'composer.json',
         pattern: /"version":\s*"[^"]+"/,
-        replacement: `"version": "${newVersion}"`
+        replacement: `"version": "${validVersion}"`
     },
     {
         path: '{{slug}}.php',
-        pattern: /Version:\s*[\d.-]+/,
-        replacement: `Version: ${newVersion}`
+        pattern: /Version:\s*[\w.+-]+/,
+        replacement: `Version: ${validVersion}`
     },
     {
         path: '{{slug}}.php',
         pattern: /define\(\s*'{{namespace|upper}}_VERSION',\s*'[^']+'\s*\);/,
-        replacement: `define( '{{namespace|upper}}_VERSION', '${newVersion}' );`
+        replacement: `define( '{{namespace|upper}}_VERSION', '${validVersion}' );`
     },
     {
         path: 'src/{{slug}}/block.json',
         pattern: /"version":\s*"[^"]+"/,
-        replacement: `"version": "${newVersion}"`
+        replacement: `"version": "${validVersion}"`
     },
     {
         path: 'README.md',
-        pattern: /Stable tag:\s*[\d.-]+/i,
-        replacement: `Stable tag: ${newVersion}`
+        pattern: /Stable tag:\s*[\w.+-]+/i,
+        replacement: `Stable tag: ${validVersion}`
     }
 ];
 
@@ -142,11 +142,11 @@ if (errors > 0) {
 }
 
 if (updatedFiles > 0) {
-    console.log(`\n🎉 Successfully updated {{name}} to version ${newVersion}!`);
+    console.log(`\n🎉 Successfully updated {{name}} to version ${validVersion}!`);
     console.log('\n💡 Next steps:');
     console.log('1. Review the changes with: git diff');
-    console.log('2. Commit the changes: git add . && git commit -m "Bump version to ' + newVersion + '"');
-    console.log('3. Create a git tag: git tag v' + newVersion);
+    console.log('2. Commit the changes: git add . && git commit -m "Bump version to ' + validVersion + '"');
+    console.log('3. Create a git tag: git tag v' + validVersion);
     console.log('4. Build and test: npm run build && npm run test');
 } else {
     console.log('\n⚠️  No files were updated. Please check if the version patterns are correct.');

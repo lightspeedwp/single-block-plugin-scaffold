@@ -345,6 +345,6 @@ This documentation reflects the tool versions as of {{date}}:
 - Node: 18+
 - npm: 9+
 - WordPress: 6.4+
-- PHP: 8.0+
+- PHP: 8.1+
 
 Check `package.json` and `composer.json` for current exact versions.

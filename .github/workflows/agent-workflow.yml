@@ -1,18 +1,18 @@
-jobs:
 name: Agent Workflow
 
 on:
     workflow_dispatch:
 
+jobs:
     agent-job:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
             - name: Setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@v7
               with:
-                  node-version: '18.x'
+                  node-version: '26.x'
             - name: Run agent script
               run: |
                   node .github/agents/agent-script.js --from-workflow
@@ -20,7 +20,7 @@ on:
                   DRY_RUN: false
                   VERBOSE: true
             - name: Upload agent output
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7
               with:
                   name: agent-output
                   path: agent-output.json

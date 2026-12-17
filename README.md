@@ -39,7 +39,7 @@ This plugin uses modern WordPress development practices:
 - **WordPress Scripts** for building and linting
 - **React/JSX** for block editor components
 - **SCSS** for styling
-- **PHP 8.0+** for server-side functionality
+- **PHP 8.1+** for server-side functionality
 - **PHPUnit** for PHP testing
 - **Jest** for JavaScript testing with coverage
 - **Playwright** for E2E testing

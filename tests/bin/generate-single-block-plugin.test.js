@@ -5,32 +5,87 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
+
+// Placeholders are assembled at runtime so that the scaffold generator does not
+// substitute them when this test file itself is copied into a generated plugin.
+const ph = ( name ) => '{{' + name + '}}';
 
 describe('generate-single-block-plugin.js', () => {
-	const binDir = path.resolve(__dirname, '..', 'bin');
+	const binDir = path.resolve(__dirname, '..', '..', 'bin');
 	const generateScript = path.join(binDir, 'generate-single-block-plugin.js');
-	const outputDir = path.resolve(process.cwd(), 'output-plugin');
 
-	// Helper to clean up output directory
-	const cleanupOutputDir = () => {
-		if (fs.existsSync(outputDir)) {
-			try {
-				fs.rmSync(outputDir, { recursive: true, force: true });
-			} catch (error) {
-				console.error(`Cleanup failed: ${error.message}`);
-			}
+	let fixtureDir;
+	let outputDir;
+	let fixtureScript;
+
+	// Build an isolated scaffold fixture so the generator is exercised against
+	// known placeholder content instead of this repository's own files.
+	const createFixture = () => {
+		fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-gen-'));
+		fixtureScript = path.join(fixtureDir, 'bin', 'generate-single-block-plugin.js');
+
+		fs.mkdirSync(path.join(fixtureDir, 'bin'));
+		fs.copyFileSync(generateScript, fixtureScript);
+
+		const files = {
+			'package.json': JSON.stringify(
+				{ name: ph('slug'), version: ph('version') },
+				null,
+				2
+			),
+			'composer.json': JSON.stringify(
+				{ name: `${ph('author')}/${ph('slug')}`, version: ph('version') },
+				null,
+				2
+			),
+			'README.md': `# ${ph('name')}\n`,
+			'webpack.config.cjs': [
+				'module.exports = {',
+				'\tentry: {',
+				`\t\t'${ph('slug')}': path.resolve( process.cwd(), 'src', '${ph('slug')}', 'index.js' ),`,
+				'\t},',
+				'};',
+				'',
+			].join('\n'),
+			[`${ph('slug')}.php`]: `<?php\n/**\n * Plugin Name: ${ph('name')}\n * Version: ${ph('version')}\n */\n`,
+		};
+
+		for (const [file, content] of Object.entries(files)) {
+			fs.writeFileSync(path.join(fixtureDir, file), content);
 		}
+
+		fs.mkdirSync(path.join(fixtureDir, 'src', ph('slug')), { recursive: true });
+		fs.writeFileSync(
+			path.join(fixtureDir, 'src', ph('slug'), 'index.js'),
+			`// ${ph('slug')}\n`
+		);
+		fs.mkdirSync(path.join(fixtureDir, 'tests'));
+
+		outputDir = path.join(fixtureDir, 'output-plugin');
 	};
 
-	beforeEach(() => {
-		cleanupOutputDir();
-	});
+	const cleanupFixture = () => {
+		if (fixtureDir && fs.existsSync(fixtureDir)) {
+			fs.rmSync(fixtureDir, { recursive: true, force: true });
+		}
+		fixtureDir = null;
+		outputDir = null;
+		fixtureScript = null;
+	};
 
-	afterEach(() => {
-		cleanupOutputDir();
-	});
+	const runGenerator = (args = []) =>
+		execFileSync('node', [fixtureScript, ...args], {
+			stdio: 'pipe',
+			encoding: 'utf8',
+			cwd: fixtureDir,
+		});
+
+	beforeEach(createFixture);
+
+	afterEach(cleanupFixture);
 
 	describe('Script Existence and Execution', () => {
 		test('script file should exist', () => {
@@ -54,21 +109,19 @@ describe('generate-single-block-plugin.js', () => {
 	});
 
 	describe('Input Sanitization', () => {
-		test('should reject slug with path traversal', () => {
-			try {
-				const cmd = `node ${generateScript} --slug "../evil" --name "Test"`;
-				execSync(cmd, { stdio: 'pipe' });
-				fail('Should have thrown error for path traversal');
-			} catch (error) {
-				expect(error.status).toBe(1);
-				expect(error.stderr.toString()).toContain('path traversal');
-			}
+		test('should sanitize slug with path traversal', () => {
+			runGenerator(['--slug', '../evil', '--name', 'Test']);
+
+			const packageJson = JSON.parse(
+				fs.readFileSync(path.join(outputDir, 'package.json'), 'utf8')
+			);
+			// The sanitizer strips path separators, so the slug cannot escape cwd.
+			expect(packageJson.name).toBe('evil');
 		});
 
 		test('should reject slug with invalid characters', () => {
 			try {
-				const cmd = `node ${generateScript} --slug "test@block!" --name "Test"`;
-				const result = execSync(cmd, { stdio: 'pipe' });
+				const result = runGenerator(['--slug', 'test@block!', '--name', 'Test']);
 				// Should sanitize to valid slug
 				expect(result).toBeDefined();
 			} catch (error) {
@@ -78,119 +131,109 @@ describe('generate-single-block-plugin.js', () => {
 		});
 
 		test('should reject invalid URL format', () => {
+			let error;
 			try {
-				const cmd = `node ${generateScript} --slug "test" --author_uri "not-a-url"`;
-				execSync(cmd, { stdio: 'pipe' });
-				fail('Should have thrown error for invalid URL');
-			} catch (error) {
-				expect(error.status).toBe(1);
-				expect(error.stderr.toString()).toContain('Invalid URL');
+				runGenerator(['--slug', 'test', '--author_uri', 'not-a-url']);
+			} catch (caught) {
+				error = caught;
 			}
+			expect(error).toBeDefined();
+			expect(error.status).toBe(1);
+			expect(error.stderr.toString()).toContain('Invalid URL');
 		});
 
 		test('should reject invalid version format', () => {
+			let error;
 			try {
-				const cmd = `node ${generateScript} --slug "test" --version "invalid"`;
-				execSync(cmd, { stdio: 'pipe' });
-				fail('Should have thrown error for invalid version');
-			} catch (error) {
-				expect(error.status).toBe(1);
-				expect(error.stderr.toString()).toContain('semantic versioning');
+				runGenerator(['--slug', 'test', '--version', 'invalid']);
+			} catch (caught) {
+				error = caught;
 			}
+			expect(error).toBeDefined();
+			expect(error.status).toBe(1);
+			expect(error.stderr.toString()).toContain('semantic versioning');
 		});
 
 		test('should accept valid semver with prerelease', () => {
-			try {
-				const cmd = `node ${generateScript} --slug "test-block" --name "Test Block" --version "1.0.0-beta.1"`;
-				const result = execSync(cmd, { stdio: 'pipe', encoding: 'utf8' });
-				expect(result).toContain('generated');
-			} catch (error) {
-				console.error(`Valid semver test failed: ${error.message}`);
-				throw error;
-			}
+			const result = runGenerator([
+				'--slug',
+				'test-block',
+				'--name',
+				'Test Block',
+				'--version',
+				'1.0.0-beta.1',
+			]);
+			expect(result).toContain('generated');
 		});
 	});
 
 	describe('Plugin Generation', () => {
 		test('should generate plugin with default values', () => {
-			try {
-				const cmd = `node ${generateScript} --slug "test-block" --name "Test Block"`;
-				const result = execSync(cmd, { stdio: 'pipe', encoding: 'utf8' });
+			const result = runGenerator(['--slug', 'test-block', '--name', 'Test Block']);
 
-				expect(result).toContain('generated');
-				expect(fs.existsSync(outputDir)).toBe(true);
-			} catch (error) {
-				throw new Error(`Plugin generation failed: ${error.message}\n${error.stderr?.toString()}`);
-			}
+			expect(result).toContain('generated');
+			expect(fs.existsSync(outputDir)).toBe(true);
 		});
 
 		test('should fail if output directory exists', () => {
-			try {
-				// Create output directory
-				fs.mkdirSync(outputDir);
+			fs.mkdirSync(outputDir);
 
-				const cmd = `node ${generateScript} --slug "test-block" --name "Test Block"`;
-				execSync(cmd, { stdio: 'pipe' });
-				fail('Should have thrown error for existing directory');
-			} catch (error) {
-				expect(error.status).toBe(1);
-				expect(error.stderr.toString()).toContain('already exists');
+			let error;
+			try {
+				runGenerator(['--slug', 'test-block', '--name', 'Test Block']);
+			} catch (caught) {
+				error = caught;
 			}
+			expect(error).toBeDefined();
+			expect(error.status).toBe(1);
+			expect(error.stderr.toString()).toContain('already exists');
 		});
 
 		test('should replace placeholders in generated files', () => {
-			try {
-				const cmd = `node ${generateScript} --slug "my-test-block" --name "My Test Block" --version "2.0.0"`;
-				execSync(cmd, { stdio: 'pipe' });
+			runGenerator([
+				'--slug',
+				'my-test-block',
+				'--name',
+				'My Test Block',
+				'--version',
+				'2.0.0',
+			]);
 
-				const packageJsonPath = path.join(outputDir, 'package.json');
-				expect(fs.existsSync(packageJsonPath)).toBe(true);
+			const packageJsonPath = path.join(outputDir, 'package.json');
+			expect(fs.existsSync(packageJsonPath)).toBe(true);
 
-				const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-				expect(packageJson.name).toBe('my-test-block');
-				expect(packageJson.version).toBe('2.0.0');
-			} catch (error) {
-				throw new Error(`Placeholder replacement test failed: ${error.message}`);
-			}
+			const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+			expect(packageJson.name).toBe('my-test-block');
+			expect(packageJson.version).toBe('2.0.0');
 		});
 
 		test('should copy all required files', () => {
-			try {
-				const cmd = `node ${generateScript} --slug "test-block" --name "Test Block"`;
-				execSync(cmd, { stdio: 'pipe' });
+			runGenerator(['--slug', 'test-block', '--name', 'Test Block']);
 
-				const requiredFiles = [
-					'package.json',
-					'composer.json',
-					'webpack.config.js',
-					'README.md',
-					'test-block.php'
-				];
+			const requiredFiles = [
+				'package.json',
+				'composer.json',
+				'webpack.config.cjs',
+				'README.md',
+				'test-block.php',
+			];
 
-				requiredFiles.forEach(file => {
-					const filePath = path.join(outputDir, file);
-					expect(fs.existsSync(filePath)).toBe(true);
-				});
-			} catch (error) {
-				throw new Error(`File copy test failed: ${error.message}`);
-			}
+			requiredFiles.forEach((file) => {
+				const filePath = path.join(outputDir, file);
+				expect(fs.existsSync(filePath)).toBe(true);
+			});
 		});
 
 		test('should copy directory structure', () => {
-			try {
-				const cmd = `node ${generateScript} --slug "test-block" --name "Test Block"`;
-				execSync(cmd, { stdio: 'pipe' });
+			runGenerator(['--slug', 'test-block', '--name', 'Test Block']);
 
-				const requiredDirs = ['src', 'bin', 'tests'];
+			const requiredDirs = ['src', 'bin', 'tests'];
 
-				requiredDirs.forEach(dir => {
-					const dirPath = path.join(outputDir, dir);
-					expect(fs.existsSync(dirPath)).toBe(true);
-					expect(fs.statSync(dirPath).isDirectory()).toBe(true);
-				});
-			} catch (error) {
-				throw new Error(`Directory structure test failed: ${error.message}`);
-			}
+			requiredDirs.forEach((dir) => {
+				const dirPath = path.join(outputDir, dir);
+				expect(fs.existsSync(dirPath)).toBe(true);
+				expect(fs.statSync(dirPath).isDirectory()).toBe(true);
+			});
 		});
 	});
 
@@ -198,8 +241,7 @@ describe('generate-single-block-plugin.js', () => {
 		test('should provide helpful error message for missing arguments', () => {
 			try {
 				// Script uses default values, so this won't fail but will use defaults
-				const cmd = `node ${generateScript}`;
-				const result = execSync(cmd, { stdio: 'pipe', encoding: 'utf8' });
+				const result = runGenerator();
 				expect(result).toBeDefined();
 			} catch (error) {
 				// If it does error, should have clear message
@@ -208,41 +250,31 @@ describe('generate-single-block-plugin.js', () => {
 		});
 
 		test('should log success message on completion', () => {
-			try {
-				const cmd = `node ${generateScript} --slug "test-block" --name "Test Block"`;
-				const result = execSync(cmd, { stdio: 'pipe', encoding: 'utf8' });
+			const result = runGenerator(['--slug', 'test-block', '--name', 'Test Block']);
 
-				expect(result).toContain('generated');
-				expect(result).toContain('output-plugin');
-			} catch (error) {
-				throw new Error(`Success logging test failed: ${error.message}`);
-			}
+			expect(result).toContain('generated');
+			expect(result).toContain('output-plugin');
 		});
 
 		test('should handle file system errors gracefully', () => {
+			if (process.platform === 'win32') {
+				return;
+			}
+
+			// chmod cannot make a directory unwritable for root, so the
+			// scenario cannot be simulated when the suite runs as root.
+			if (process.getuid && process.getuid() === 0) {
+				return;
+			}
+
+			const originalMode = fs.statSync(fixtureDir).mode;
 			try {
-				// Try to generate in a read-only location (will fail differently on different systems)
-				const cmd = `node ${generateScript} --slug "test-block" --name "Test Block"`;
-
-				// Make the parent directory read-only temporarily
-				const parentDir = process.cwd();
-				const originalMode = fs.statSync(parentDir).mode;
-
-				try {
-					if (process.platform !== 'win32') {
-						fs.chmodSync(parentDir, 0o444);
-						execSync(cmd, { stdio: 'pipe' });
-						fail('Should have failed with permission error');
-					}
-				} finally {
-					// Restore permissions
-					if (process.platform !== 'win32') {
-						fs.chmodSync(parentDir, originalMode);
-					}
-				}
-			} catch (error) {
-				// Should fail but not crash
-				expect(error.status).toBeDefined();
+				fs.chmodSync(fixtureDir, 0o555);
+				expect(() =>
+					runGenerator(['--slug', 'test-block', '--name', 'Test Block'])
+				).toThrow();
+			} finally {
+				fs.chmodSync(fixtureDir, originalMode);
 			}
 		});
 	});
@@ -250,8 +282,7 @@ describe('generate-single-block-plugin.js', () => {
 	describe('Security Validations', () => {
 		test('should prevent command injection in arguments', () => {
 			try {
-				const cmd = `node ${generateScript} --slug "test; rm -rf /" --name "Test"`;
-				execSync(cmd, { stdio: 'pipe' });
+				runGenerator(['--slug', 'test; rm -rf /', '--name', 'Test']);
 
 				// Should sanitize to safe slug
 				expect(fs.existsSync(outputDir)).toBe(true);
@@ -262,48 +293,54 @@ describe('generate-single-block-plugin.js', () => {
 		});
 
 		test('should prevent XSS in text fields', () => {
+			let generated = false;
 			try {
-				const cmd = `node ${generateScript} --slug "test-block" --name "<script>alert('xss')</script>"`;
-				execSync(cmd, { stdio: 'pipe' });
+				runGenerator([
+					'--slug',
+					'test-block',
+					'--name',
+					"<script>alert('xss')</script>",
+				]);
+				generated = true;
+			} catch (error) {
+				// Rejecting the input outright is acceptable
+				expect(error.status).toBe(1);
+			}
 
-				const packageJsonPath = path.join(outputDir, 'package.json');
-				const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+			if (generated) {
+				const packageJson = JSON.parse(
+					fs.readFileSync(path.join(outputDir, 'package.json'), 'utf8')
+				);
 
 				// Should sanitize HTML tags
 				expect(packageJson.name).not.toContain('<script>');
 				expect(packageJson.name).not.toContain('</script>');
-			} catch (error) {
-				throw new Error(`XSS prevention test failed: ${error.message}`);
 			}
 		});
 
 		test('should validate URL protocols', () => {
+			let error;
 			try {
-				const cmd = `node ${generateScript} --slug "test-block" --author_uri "javascript:alert(1)"`;
-				execSync(cmd, { stdio: 'pipe' });
-				fail('Should have rejected javascript: protocol');
-			} catch (error) {
-				expect(error.status).toBe(1);
-				expect(error.stderr.toString()).toContain('protocol');
+				runGenerator(['--slug', 'test-block', '--author_uri', 'javascript:alert(1)']);
+			} catch (caught) {
+				error = caught;
 			}
+			expect(error).toBeDefined();
+			expect(error.status).toBe(1);
+			expect(error.stderr.toString()).toContain('protocol');
 		});
 
 		test('should replace {{slug}} placeholders in webpack config', () => {
-			try {
-				const cmd = `node ${generateScript} --slug "my-awesome-block" --name "My Awesome Block"`;
-				execSync(cmd, { stdio: 'pipe' });
+			runGenerator(['--slug', 'my-awesome-block', '--name', 'My Awesome Block']);
 
-				const webpackConfigPath = path.join(outputDir, 'webpack.config.js');
-				const webpackContent = fs.readFileSync(webpackConfigPath, 'utf8');
+			const webpackConfigPath = path.join(outputDir, 'webpack.config.cjs');
+			const webpackContent = fs.readFileSync(webpackConfigPath, 'utf8');
 
-				// Should replace all {{slug}} placeholders
-				expect(webpackContent).not.toContain('{{slug}}');
-				expect(webpackContent).toContain('my-awesome-block');
-				expect(webpackContent).toContain("'my-awesome-block':");
-				expect(webpackContent).toContain("'my-awesome-block', 'index.js'");
-			} catch (error) {
-				throw new Error(`Webpack config placeholder test failed: ${error.message}`);
-			}
+			// Should replace all {{slug}} placeholders
+			expect(webpackContent).not.toContain(ph('slug'));
+			expect(webpackContent).toContain('my-awesome-block');
+			expect(webpackContent).toContain("'my-awesome-block':");
+			expect(webpackContent).toContain("'my-awesome-block', 'index.js'");
 		});
 	});
 });

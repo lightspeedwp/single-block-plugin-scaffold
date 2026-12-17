@@ -58,7 +58,7 @@ To start generating a new block plugin, simply say:
 | Initial version | `{{version}}` | "1.0.0" | Semver format |
 | Minimum WordPress | `{{requires_wp}}` | "6.0" | Block API requires 5.8+ |
 | Tested WordPress | `{{tested_up_to}}` | "6.7" | Latest stable |
-| Minimum PHP | `{{requires_php}}` | "8.0" | PHP 8.0+ recommended |
+| Minimum PHP | `{{requires_php}}` | "8.1" | PHP 8.1+ recommended |
 
 ### Stage 4: Block Features (Optional)
 

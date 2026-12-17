@@ -19,7 +19,7 @@ This directory contains configuration for VS Code Dev Containers, providing a co
 flowchart TB
     subgraph Container["Dev Container"]
         PHP["PHP 8.1"]
-        Node["Node.js 20"]
+        Node["Node.js 26"]
         Composer["Composer"]
         WPCLI["WP-CLI"]
     end
@@ -60,7 +60,7 @@ flowchart TB
 
 VS Code Dev Container configuration:
 
-- Node.js 20 and PHP 8.1 environments
+- Node.js 26 and PHP 8.1 environments
 - Recommended VS Code extensions
 - Port forwarding configuration
 - Post-create and post-start commands
@@ -81,7 +81,7 @@ Docker Compose services:
 Custom container image with:
 
 - PHP 8.1 with extensions (gd, mysqli, zip)
-- Node.js 20 LTS
+- Node.js 26 LTS
 - Composer
 - WP-CLI
 - Development tools
