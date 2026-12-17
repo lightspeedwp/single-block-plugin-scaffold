@@ -39,7 +39,7 @@
 
 	<!-- Set minimum supported PHP version -->
 	<config name="minimum_supported_wp_version" value="6.0"/>
-	<config name="testVersion" value="8.0-"/>
+	<config name="testVersion" value="8.1-"/>
 
 	<!-- Show colors in output -->
 	<arg name="colors"/>

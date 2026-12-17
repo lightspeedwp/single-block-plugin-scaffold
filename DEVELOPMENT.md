@@ -14,7 +14,7 @@ This document provides comprehensive information for developers working on {{nam
 ## Prerequisites
 
 - **Node.js** 18.0+ and npm 8.0+
-- **PHP** 8.0+ with Composer
+- **PHP** 8.1+ with Composer
 - **WordPress** 6.0+ (for testing)
 - **Git** for version control
 

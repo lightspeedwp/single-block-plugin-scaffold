@@ -269,7 +269,7 @@ node bin/generate-plugin.js
 **Build errors:**
 
 - Run `npm install` after generation
-- Ensure Node.js version matches .nvmrc (24.x)
+- Ensure Node.js version matches .nvmrc (26.x)
 - Check webpack configuration for syntax errors
 
 ## Related Documentation

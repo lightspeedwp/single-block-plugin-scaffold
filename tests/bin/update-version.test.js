@@ -9,7 +9,7 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 describe('update-version.js', () => {
-	const binDir = path.resolve(__dirname, '..', 'bin');
+	const binDir = path.resolve(__dirname, '..', '..', 'bin');
 	const updateScript = path.join(binDir, 'update-version.js');
 	const testDir = path.resolve(__dirname, '..', 'test-plugin');
 
@@ -34,8 +34,8 @@ describe('update-version.js', () => {
 
 			// Create plugin PHP file
 			fs.writeFileSync(
-				path.join(testDir, 'test-plugin.php'),
-				`<?php\n/**\n * Version: ${version}\n */\ndefine( 'TEST_PLUGIN_VERSION', '${version}' );`
+				path.join(testDir, '{{slug}}.php'),
+				`<?php\n/**\n * Version: ${version}\n */\ndefine( '{{namespace|upper}}_VERSION', '${version}' );`
 			);
 
 			// Create README
@@ -45,7 +45,7 @@ describe('update-version.js', () => {
 			);
 
 			// Create src directory and block.json
-			const srcDir = path.join(testDir, 'src', 'test-plugin');
+			const srcDir = path.join(testDir, 'src', '{{slug}}');
 			fs.mkdirSync(srcDir, { recursive: true });
 			fs.writeFileSync(
 				path.join(srcDir, 'block.json'),
@@ -68,6 +68,9 @@ describe('update-version.js', () => {
 
 	beforeEach(() => {
 		cleanupTestPlugin();
+		// Several tests run the script before creating the plugin fixture;
+		// execSync needs the working directory to exist.
+		fs.mkdirSync(testDir, { recursive: true });
 	});
 
 	afterEach(() => {
@@ -159,6 +162,20 @@ describe('update-version.js', () => {
 				const result = execSync(cmd, { stdio: 'pipe', encoding: 'utf8', cwd: testDir });
 
 				expect(result).toContain('2.0.0-beta.1');
+
+				const packageJson = JSON.parse(
+					fs.readFileSync(path.join(testDir, 'package.json'), 'utf8')
+				);
+				expect(packageJson.version).toBe('2.0.0-beta.1');
+
+				// The PHP header pattern must consume the whole prerelease, not
+				// only the numeric prefix (which produced "2.0.0-beta.1beta.1").
+				const phpContent = fs.readFileSync(
+					path.join(testDir, '{{slug}}.php'),
+					'utf8'
+				);
+				expect(phpContent).toContain('Version: 2.0.0-beta.1');
+				expect(phpContent).not.toContain('2.0.0-beta.1beta.1');
 			} catch (error) {
 				throw new Error(`Prerelease version test failed: ${error.message}`);
 			}
@@ -267,7 +284,7 @@ describe('update-version.js', () => {
 				// Remove one file
 				fs.unlinkSync(path.join(testDir, 'composer.json'));
 
-				const cmd = `node ${updateScript} "1.2.0"`;
+				const cmd = `node ${updateScript} "1.2.0" 2>&1`;
 				const result = execSync(cmd, { stdio: 'pipe', encoding: 'utf8', cwd: testDir });
 
 				expect(result).toContain('not found');

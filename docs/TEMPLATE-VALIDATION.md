@@ -27,7 +27,7 @@ The following templates are defined in `bin/generate-single-block-plugin.js`:
 | `{{namespace}}` | Slug with underscores | Plugin namespace |
 | `{{plugin_uri}}` | GitHub URL | Plugin homepage URL |
 | `{{requires_wp}}` | `6.0` | Minimum WordPress version |
-| `{{requires_php}}` | `8.0` | Minimum PHP version |
+| `{{requires_php}}` | `8.1` | Minimum PHP version |
 | `{{license}}` | `GPL-2.0-or-later` | License identifier |
 | `{{license_uri}}` | GPL license URL | License URL |
 | `{{update_uri}}` | GitHub URL | Update URI |

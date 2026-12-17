@@ -271,7 +271,7 @@ Common variables used across workflows:
 
 ```yaml
 env:
-  NODE_VERSION: '20'
+  NODE_VERSION: '26'
   PHP_VERSION: '8.1'
   TEXT_DOMAIN: '{{textdomain}}'
 ```
@@ -386,7 +386,7 @@ on:
 
 ```bash
 # Run locally with same conditions as CI:
-docker run -it node:20 bash
+docker run -it node:26 bash
 npm ci  # Same as CI
 npm run build
 npm run test

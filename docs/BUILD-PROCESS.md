@@ -67,7 +67,7 @@ flowchart TB
 ## Prerequisites
 
 - Node.js 18.0+ and npm 9.0+
-- PHP 8.0+
+- PHP 8.1+
 - WordPress 6.4+
 
 ## Quick Start
